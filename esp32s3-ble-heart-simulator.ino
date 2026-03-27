@@ -5,6 +5,7 @@
 #include <BLEDevice.h>
 #include <BLEUtils.h>
 #include <BLEServer.h>
+#include <BLE2902.h> 
 
 // Параметры дисплея
 #define SCREEN_WIDTH 128
@@ -45,6 +46,18 @@ void IRAM_ATTR handleEncoder() {
     }
 }
 
+class MyServerCallback : public BLEServerCallbacks {
+    void onConnect(BLEServer* pServer) override {
+        Serial.println("Phone connected!");
+    }
+    
+    void onDisconnect(BLEServer* pServer) override {
+        Serial.println("Phone disconnected");
+        // Перезапускаем рекламу, чтобы телефон мог снова подключиться
+        BLEDevice::startAdvertising();
+    }
+};
+
 void setup() {
     Serial.begin(115200);
 
@@ -70,16 +83,24 @@ void setup() {
 
     BLEDevice::init("Fake Heart Sensor");
     BLEServer* pServer = BLEDevice::createServer();
+    pServer->setCallbacks(new MyServerCallback());
     BLEService* pHRService = pServer->createService(HR_SERVICE_UUID);
     pHRChar = pHRService->createCharacteristic(
         HR_CHAR_UUID,
         BLECharacteristic::PROPERTY_NOTIFY
     );
+    pHRChar->addDescriptor(new BLE2902());
 
     pHRService->start();
+
     pAdvertising = BLEDevice::getAdvertising();
     pAdvertising->addServiceUUID(HR_SERVICE_UUID);
-    pAdvertising->setScanResponse(false);
+
+    pAdvertising->setAppearance(0x0340); // Иконка пульсометра (Generic Heart Rate Sensor)
+    pAdvertising->setScanResponse(true);
+    pAdvertising->setMinPreferred(0x06);
+    pAdvertising->setMaxPreferred(0x12);
+
     BLEDevice::startAdvertising();
 
 }
